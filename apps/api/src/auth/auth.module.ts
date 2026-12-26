@@ -7,6 +7,7 @@ import { DatabaseModule } from '../database/database.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { PermissionsGuard } from './permissions.guard';
 import { RecoveryCryptoService } from './recovery-crypto.service';
 import { RecoveryMailService } from './recovery-mail.service';
 import { RolesGuard } from './roles.guard';
@@ -37,9 +38,11 @@ import { RolesGuard } from './roles.guard';
     RecoveryMailService,
     JwtAuthGuard,
     RolesGuard,
+    PermissionsGuard,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
   exports: [AuthService, RecoveryCryptoService],
 })

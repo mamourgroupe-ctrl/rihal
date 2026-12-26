@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Document, DocumentType, PilgrimStatus, Prisma } from '@rihal/database';
 import { PrismaService } from '../database/prisma.service';
+import {
+  assertDocumentFileSize,
+  isSafeStorageKey,
+  normalizeAllowedDocumentMimeType,
+} from './document-storage';
 import { DomainRuleError } from './domain.errors';
 
 export interface CreateDocumentInput {
@@ -19,15 +24,18 @@ export class DocumentsService {
 
   async create(tenantId: string, input: CreateDocumentInput): Promise<Document> {
     const storageKey = input.storageKey.trim();
+    // Phase 0 lock (docs/architecture/document-storage.md): keys are private
+    // object paths, never URLs, and must not traverse outside the tenant
+    // prefix. MIME type and size are validated against the allowlist and
+    // ceiling; the detected-signature check runs at upload completion in
+    // Phase 1 (no object exists at metadata-creation time).
+    assertDocumentFileSize(input.fileSize);
+    const mimeType = normalizeAllowedDocumentMimeType(input.mimeType);
     if (
       !tenantId ||
       !input.pilgrimId ||
-      !storageKey ||
-      /^https?:\/\//i.test(storageKey) ||
-      !input.fileName.trim() ||
-      !Number.isSafeInteger(input.fileSize) ||
-      input.fileSize < 1 ||
-      !input.mimeType.trim()
+      !isSafeStorageKey(storageKey) ||
+      !input.fileName.trim()
     ) {
       throw new DomainRuleError('INVALID_INPUT', 'A private storage key and valid document metadata are required.');
     }
@@ -49,7 +57,7 @@ export class DocumentsService {
           storageKey,
           fileName: input.fileName.trim(),
           fileSize: input.fileSize,
-          mimeType: input.mimeType.trim().toLowerCase(),
+          mimeType,
           ...(input.ocrData === undefined ? {} : { ocrData: input.ocrData }),
         },
       });

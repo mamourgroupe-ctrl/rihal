@@ -28,12 +28,12 @@
 
 | الطبقة | التقنية |
 | :--- | :--- |
-| Frontend | Next.js 15 + React 19 + TypeScript |
+| Frontend | Next.js (مخطط — لم يُبنَ بعد؛ انظر `docs/architecture/frontend-strategy.md`) |
 | Backend | NestJS 11 + TypeScript |
-| Database | PostgreSQL 16 (Neon) + RLS |
+| Database | PostgreSQL 16 (Neon) + RLS (مفعّلة على كل جداول المستأجرين) |
 | ORM | Prisma 6 |
-| Cache/Queue | Redis 7 (Upstash) + BullMQ |
-| Auth | Auth.js v5 |
+| Cache/Queue | غير مفعّلة بعد (Phase 0) |
+| Auth | JWT + refresh rotation (NestJS، لا Auth.js) |
 | Monorepo | Turborepo + pnpm |
 
 ---
@@ -53,10 +53,10 @@ pnpm dev
 ## 🗺️ خارطة الطريق
 
 - [x] Monorepo + Turborepo
-- [x] Prisma Schema (9 جداول)
+- [x] Prisma Schema (12 نموذجًا)
 - [x] Neon PostgreSQL
-- [ ] RLS Policies
-- [ ] NestJS API
+- [x] RLS Policies
+- [x] NestJS API (مصادقة وصحة — وحدات تحكم المجال في Phase 1)
 - [ ] Next.js Frontend
 - [ ] إدارة المعتمرين
 

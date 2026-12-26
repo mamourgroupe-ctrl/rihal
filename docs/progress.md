@@ -87,6 +87,13 @@
 - تحليل SQL باستخدام `pglast` — نجح: 52 statement في `rls.sql` و61 في migration وstatement bootstrap واحد؛ هذا فحص صياغة وليس بديلًا عن تشغيل PostgreSQL.
 - `prisma generate` تعذّر لأن الاتصال بـ`binaries.prisma.sh` انقطع؛ لذلك لم يمكن إجراء typecheck/build محلي موثوق ولا تشغيل RLS/roles فعليًا على PostgreSQL. نجح `pnpm lint` عبر Turbo بعد إتاحة binary pnpm من Corepack في `PATH`، ونجح lint لكل حزمة مباشرة أيضًا.
 
+## Phase 0 — قفل المعمارية وتقوية الأساس (2026-12-26)
+
+- **الفحص (Stage 1):** تحقّقنا من الفرع عند `02ff96b` (دمج PR #13): NestJS 11 + Prisma 6 + JWT/refresh + سياق مستأجر AsyncLocalStorage + RLS FORCE على 11 جدولًا؛ لا واجهة أمامية، لا نموذج Payment/Booking/FxRate/Refund، لا دور ACCOUNTANT، وخدمات المجال بلا وحدات تحكم HTTP. PR #1 وPR #14 مواد مرجعية فقط، دون دمج أيٍّ منهما.
+- **التوثيق (Stage 2):** أُنشئت `docs/architecture/` بثمانية ملفات و`docs/adr/0001`–`0006`، دون تعديل أي migration قائمة.
+- **التنفيذ الخاضع للرقابة (Stage 3):** وحدات نقية جديدة `money.ts` (DZD/SAR/EUR، أسعار يدوية باتجاه `1 BASE = rate QUOTE`، حساب BigInt بلا float)، و`document-storage.ts` (واجهة موفر تخزين لـR2 لاحقًا، سلامة مفاتيح، قائمة MIME مسموحة، كشف توقيع الملف)، و`permissions.ts` + `PermissionsGuard` للأدوار الأربعة الحالية. تشديد `InvoicesService` (عملات مدعومة فقط، الافتراضي DZD) و`DocumentsService` (مفتاح آمن ضد التسلل، MIME، حد حجم). دور ACCOUNTANT وجداول Payment وموفر R2 الفعلي مؤجلة صراحة إلى Phase 1 (غير منفذة).
+- **التحقق (Stage 4):** التثبيت بـ`--frozen-lockfile --ignore-scripts` نجح، و`pnpm lint` نجح، و46 اختبارًا جديدًا نجحًا بعد مراجعة مستقلة لاحقة (ليصبح المجموع 64 ناجحًا و12 متخطًّا لاختبارات PostgreSQL). تعذّر `prisma generate` محليًا لعدم الوصول إلى `binaries.prisma.sh`، وبقيت أخطاء `tsc` عند 103 (غياب العميل المولّد) قبل التغيير وبعده دون أي خطأ في ملفات Phase 0؛ اختبارات RLS على PostgreSQL الحقيقي تبقى على عاتق CI كما في PR #13.
+
 ## تحقق GitHub Actions والقيود المتبقية
 
 - على commit `40b79b6` نجح CI رقم `40545559711` على PR #2: توليد Prisma Client، `prisma migrate reset --force --skip-seed`، seed، lint، typecheck، build، الاختبارات مع PostgreSQL 16، فحص مخرج API، وتدقيق الإنتاج.
