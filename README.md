@@ -40,6 +40,7 @@
 
 ## 🚀 البدء السريع
 
+```bash
 git clone https://github.com/mamourgroupe-ctrl/rihal.git
 cd rihal
 pnpm install
