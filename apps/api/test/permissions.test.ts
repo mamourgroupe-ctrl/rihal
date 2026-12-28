@@ -2,7 +2,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import type { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PermissionsGuard } from '../src/auth/permissions.guard';
-import { hasPermission, PERMISSIONS, ROLE_PERMISSIONS } from '../src/auth/permissions';
+import { assertPermission, hasPermission, PERMISSIONS, ROLE_PERMISSIONS } from '../src/auth/permissions';
 import type { AuthenticatedRequest } from '../src/auth/auth.types';
 
 function executionContext(request: AuthenticatedRequest): ExecutionContext {
@@ -58,6 +58,21 @@ describe('role permission bundles (existing roles only)', () => {
     expect(hasPermission('ACCOUNTANT' as never, 'payments.record')).toBe(false);
     expect(hasPermission('ADMIN', 'bogus.permission' as never)).toBe(false);
   });
+
+  // Regression (Phase 0 minimal fix): ROLE_PERMISSIONS is a plain object, so
+  // prototype keys resolve to inherited Object.prototype members. A naive
+  // ROLE_PERMISSIONS[role]?.includes(...) lookup throws a TypeError for
+  // these instead of failing closed.
+  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
+    'fails closed without throwing for prototype-key role %j',
+    (role) => {
+      expect(() => hasPermission(role as never, 'pilgrims.read')).not.toThrow();
+      expect(() => hasPermission(role as never, 'payments.record')).not.toThrow();
+      expect(hasPermission(role as never, 'pilgrims.read')).toBe(false);
+      expect(hasPermission(role as never, 'payments.record')).toBe(false);
+      expect(() => assertPermission(role as never, 'pilgrims.read')).toThrow(ForbiddenException);
+    },
+  );
 
   it('freezes the permission bundles so importers cannot widen a role at runtime', () => {
     expect(Object.isFrozen(PERMISSIONS)).toBe(true);

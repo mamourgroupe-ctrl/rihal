@@ -141,7 +141,8 @@ describe.skipIf(!canRunIntegrationTests)('PostgreSQL tenant and domain invariant
       documentsService.create(tenantA.id, {
         pilgrimId: pilgrimB.id,
         type: 'PASSPORT' as DocumentType,
-        storageKey: 'private-test/cross-tenant/passport',
+        // No caller-supplied key: storage keys are generated server-side
+        // from the authenticated tenant (Phase 0 minimal fix).
         fileName: 'passport-test.jpg',
         fileSize: 100,
         mimeType: 'image/jpeg',
@@ -245,11 +246,13 @@ describe.skipIf(!canRunIntegrationTests)('PostgreSQL tenant and domain invariant
     const document = await documentsService.create(tenant.id, {
       pilgrimId: pilgrim.id,
       type: 'PASSPORT' as DocumentType,
-      storageKey: 'private-test/domain/passport-object',
+      // No caller-supplied key: the server generates
+      // tenants/{tenantId}/documents/{uuid} (Phase 0 minimal fix).
       fileName: 'passport-test.jpg',
       fileSize: 100,
       mimeType: 'image/jpeg',
     });
+    expect(document.storageKey).toMatch(new RegExp(`^tenants/${tenant.id}/documents/`));
     const transitionedPilgrim = await withTenant(tenant.id, (tx) => tx.pilgrim.findFirstOrThrow({
       where: { id: pilgrim.id, tenantId: tenant.id },
     }));

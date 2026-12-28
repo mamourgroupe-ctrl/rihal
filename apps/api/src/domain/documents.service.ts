@@ -3,7 +3,8 @@ import type { Document, DocumentType, PilgrimStatus, Prisma } from '@rihal/datab
 import { PrismaService } from '../database/prisma.service';
 import {
   assertDocumentFileSize,
-  isSafeStorageKey,
+  buildStorageKey,
+  isTenantDocumentStorageKey,
   normalizeAllowedDocumentMimeType,
 } from './document-storage';
 import { DomainRuleError } from './domain.errors';
@@ -11,7 +12,14 @@ import { DomainRuleError } from './domain.errors';
 export interface CreateDocumentInput {
   pilgrimId: string;
   type: DocumentType;
-  storageKey: string;
+  /**
+   * Untrusted and optional. Kept for existing callers/tests, but NEVER trusted
+   * or persisted: the stored key is always generated server-side from the
+   * authenticated tenant (see create()). When a caller does supply a value
+   * it must already be exactly `tenants/{tenantId}/documents/{segment}` for
+   * the call's tenant, otherwise creation is rejected before any DB access.
+   */
+  storageKey?: string;
   fileName: string;
   fileSize: number;
   mimeType: string;
@@ -23,22 +31,29 @@ export class DocumentsService {
   constructor(private readonly prismaService: PrismaService) {}
 
   async create(tenantId: string, input: CreateDocumentInput): Promise<Document> {
-    const storageKey = input.storageKey.trim();
     // Phase 0 lock (docs/architecture/document-storage.md): keys are private
     // object paths, never URLs, and must not traverse outside the tenant
     // prefix. MIME type and size are validated against the allowlist and
     // ceiling; the detected-signature check runs at upload completion in
     // Phase 1 (no object exists at metadata-creation time).
+    //
+    // A caller-supplied storage key is never trusted or persisted. If one is
+    // supplied, it must already be exactly tenants/{tenantId}/documents/...
+    // for this authenticated tenant (missing/other-tenant prefixes, arbitrary
+    // paths and traversal are rejected); the stored key is then always
+    // generated server-side via buildStorageKey(tenantId).
+    const suppliedStorageKey = input.storageKey?.trim();
     assertDocumentFileSize(input.fileSize);
     const mimeType = normalizeAllowedDocumentMimeType(input.mimeType);
     if (
       !tenantId ||
       !input.pilgrimId ||
-      !isSafeStorageKey(storageKey) ||
+      (suppliedStorageKey !== undefined && !isTenantDocumentStorageKey(suppliedStorageKey, tenantId)) ||
       !input.fileName.trim()
     ) {
       throw new DomainRuleError('INVALID_INPUT', 'A private storage key and valid document metadata are required.');
     }
+    const storageKey = buildStorageKey(tenantId);
 
     return this.prismaService.withTenant(tenantId, async (tx) => {
       const pilgrim = await tx.pilgrim.findFirst({

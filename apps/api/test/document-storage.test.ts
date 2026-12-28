@@ -6,6 +6,7 @@ import {
   buildStorageKey,
   detectMimeTypeFromSignature,
   isSafeStorageKey,
+  isTenantDocumentStorageKey,
   MAX_DOCUMENT_FILE_SIZE_BYTES,
   normalizeAllowedDocumentMimeType,
 } from '../src/domain/document-storage';
@@ -32,6 +33,46 @@ describe('storage keys', () => {
     ]) {
       expect(isSafeStorageKey(key), key).toBe(false);
     }
+  });
+
+  it('accepts exactly the current tenant prefixed keys', () => {
+    expect(isTenantDocumentStorageKey(buildStorageKey('tenantA', 'doc-1'), 'tenantA')).toBe(true);
+    // Server-generated default segment is a random UUID.
+    expect(isTenantDocumentStorageKey(buildStorageKey('tenantA'), 'tenantA')).toBe(true);
+    expect(isTenantDocumentStorageKey('tenants/tenantA/documents/doc-1', 'tenantA')).toBe(true);
+  });
+
+  it('rejects missing prefixes, other tenants, arbitrary paths and malformed keys', () => {
+    for (const key of [
+      // Another tenant's namespace.
+      'tenants/tenantB/documents/doc-1',
+      // Prefix trick: tenant segment must match exactly, not as a prefix.
+      'tenants/tenantA-evil/documents/doc-1',
+      // Missing tenant prefix.
+      'documents/doc-1',
+      'doc-1',
+      'tenantA/documents/doc-1',
+      // Arbitrary paths outside the tenant documents layout.
+      'avatars/me',
+      'private-test/domain/passport-object',
+      // Path traversal and unsafe shapes.
+      '../other-tenant/passport.jpg',
+      'tenants/tenantA/documents/../../secret',
+      'tenants/../secret',
+      '/tenants/tenantA/documents/doc-1',
+      'https://files.example.invalid/public.jpg',
+      // Empty and malformed keys.
+      '',
+      '   ',
+      'tenants/tenantA/documents/',
+      'tenants/tenantA/documents/doc-1/extra',
+      'tenants/tenantA/files/doc-1',
+      'tenants//documents/doc-1',
+    ]) {
+      expect(isTenantDocumentStorageKey(key, 'tenantA'), key).toBe(false);
+    }
+    // The same valid key must not validate for a different tenant.
+    expect(isTenantDocumentStorageKey('tenants/tenantA/documents/doc-1', 'tenantB')).toBe(false);
   });
 
   it('rejects unsafe tenant segments when building keys', () => {

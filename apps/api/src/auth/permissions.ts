@@ -89,6 +89,15 @@ Object.freeze(ROLE_PERMISSIONS);
 export function hasPermission(role: AuthRole, permission: Permission): boolean {
   // Fail closed: an unrecognized role (e.g. a future DB enum value whose
   // bundle has not been added yet) gets no permissions instead of throwing.
+  // The own-property check is load-bearing: ROLE_PERMISSIONS is a plain
+  // object, so a lookup like ROLE_PERMISSIONS['__proto__'] (likewise
+  // 'constructor', 'toString', 'hasOwnProperty') resolves to an inherited
+  // Object.prototype member instead of undefined, and the old optional-chain
+  // lookup then threw a TypeError instead of denying. Only own keys (the
+  // four real bundles) may ever grant a permission.
+  if (!Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, role)) {
+    return false;
+  }
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
 }
 

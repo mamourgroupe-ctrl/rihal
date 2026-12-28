@@ -104,6 +104,33 @@ export function buildStorageKey(tenantId: string, documentId: string = randomUUI
 }
 
 /**
+ * Strict shape check for a caller-claimed storage key: exactly
+ * `tenants/{tenantId}/documents/{documentSegment}` — four segments, no
+ * traversal, and the tenant segment must equal the authenticated tenant.
+ * The segment charset mirrors buildStorageKey's own validation, so every
+ * key the server can build for a tenant passes here and nothing else does;
+ * server-generated keys use a random UUID as the final segment.
+ * isSafeStorageKey alone is NOT sufficient for authorization decisions: it
+ * accepts any safe-looking path (e.g. another tenant's prefix).
+ */
+export function isTenantDocumentStorageKey(storageKey: string, tenantId: string): boolean {
+  if (!isSafeStorageKey(storageKey)) {
+    return false;
+  }
+  const segments = storageKey.trim().split('/');
+  if (segments.length !== 4) {
+    return false;
+  }
+  const [prefix, keyTenantId, collection, documentSegment] = segments;
+  return (
+    prefix === 'tenants' &&
+    keyTenantId === tenantId &&
+    collection === 'documents' &&
+    /^[A-Za-z0-9_-]+$/.test(documentSegment)
+  );
+}
+
+/**
  * Normalizes a client-declared MIME type and enforces the Phase 0 allowlist
  * and size ceiling. This validates the *declaration*; Phase 1 upload
  * completion must additionally compare it with the detected signature via
