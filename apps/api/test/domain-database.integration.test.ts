@@ -9,6 +9,7 @@ import type {
 } from '@rihal/database';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { DocumentsService } from '../src/domain/documents.service';
+import type { InMemoryObjectStorageProvider } from '../src/domain/in-memory-object-storage.provider';
 import type { GroupsService } from '../src/domain/groups.service';
 import type { InvoicesService } from '../src/domain/invoices.service';
 import type { PilgrimsService } from '../src/domain/pilgrims.service';
@@ -23,6 +24,7 @@ let prisma: PrismaClient | undefined;
 let adminPrisma: PrismaClient | undefined;
 let groupsService: GroupsService;
 let documentsService: DocumentsService;
+let documentsStorage: InMemoryObjectStorageProvider;
 let invoicesService: InvoicesService;
 let pilgrimsService: PilgrimsService;
 const testTenantIds: string[] = [];
@@ -94,12 +96,13 @@ async function archiveTestRows(): Promise<void> {
 
 describe.skipIf(!canRunIntegrationTests)('PostgreSQL tenant and domain invariants', () => {
   beforeAll(async () => {
-    const [database, groups, documents, invoices, pilgrims] = await Promise.all([
+    const [database, groups, documents, invoices, pilgrims, storage] = await Promise.all([
       import('@rihal/database'),
       import('../src/domain/groups.service'),
       import('../src/domain/documents.service'),
       import('../src/domain/invoices.service'),
       import('../src/domain/pilgrims.service'),
+      import('../src/domain/in-memory-object-storage.provider'),
     ]);
     prisma = new database.PrismaClient({
       datasources: { db: { url: integrationDatabaseUrl! } },
@@ -115,7 +118,8 @@ describe.skipIf(!canRunIntegrationTests)('PostgreSQL tenant and domain invariant
       withTenant,
     } as unknown as PrismaService;
     groupsService = new groups.GroupsService(prismaService);
-    documentsService = new documents.DocumentsService(prismaService);
+    documentsStorage = new storage.InMemoryObjectStorageProvider();
+    documentsService = new documents.DocumentsService(prismaService, documentsStorage);
     invoicesService = new invoices.InvoicesService(prismaService);
     pilgrimsService = new pilgrims.PilgrimsService(prismaService);
   });
@@ -253,6 +257,17 @@ describe.skipIf(!canRunIntegrationTests)('PostgreSQL tenant and domain invariant
       mimeType: 'image/jpeg',
     });
     expect(document.storageKey).toMatch(new RegExp(`^tenants/${tenant.id}/documents/`));
+    // Simulate the client PUT to the presigned URL, then complete the upload
+    // (head + signature gate) before verification is allowed.
+    const jpegBytes = new Uint8Array(100);
+    jpegBytes[0] = 0xff;
+    jpegBytes[1] = 0xd8;
+    jpegBytes[2] = 0xff;
+    jpegBytes[3] = 0xe0;
+    documentsStorage.putObject({ storageKey: document.storageKey, body: jpegBytes, contentType: 'image/jpeg' });
+    const storedDocument = await documentsService.completeUpload(tenant.id, document.id);
+    expect(storedDocument.storageStatus).toBe('STORED');
+    expect(storedDocument.verified).toBe(false);
     const transitionedPilgrim = await withTenant(tenant.id, (tx) => tx.pilgrim.findFirstOrThrow({
       where: { id: pilgrim.id, tenantId: tenant.id },
     }));

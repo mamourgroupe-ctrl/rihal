@@ -40,6 +40,7 @@
 
 ## 🚀 البدء السريع
 
+```bash
 git clone https://github.com/mamourgroupe-ctrl/rihal.git
 cd rihal
 pnpm install
@@ -47,6 +48,16 @@ cp .env.example .env
 pnpm db:generate
 pnpm --filter @rihal/database db:push
 pnpm dev
+```
+
+### تخزين المستندات (R2)
+
+الملفات الخاصة محفوظة في Cloudflare R2 بوصفه Bucketًا خاصًا — لا روابط
+عامة أبدًا؛ الواجهة تتلقى روابط موقّعة قصيرة العمر من الـAPI فقط بعد
+التحقق من المستأجر والصلاحيات. بدون إعداد `R2_*` يعمل الـAPI محليًا
+بمزود ذاكرة وهمي للاختبارات والتطوير (لا يُستخدم في الإنتاج، حيث يُرفض
+التشغيل بدون إعداد كامل). التفاصيل: `docs/deployment/cloudflare-r2.md`
+وقرار `docs/adr/0007-cloudflare-r2-private-document-storage.md`.
 
 ---
 

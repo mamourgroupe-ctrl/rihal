@@ -1,6 +1,6 @@
 # ADR-0004 — Private Cloudflare R2 behind a provider-independent abstraction
 
-Status: Accepted (design Phase 0; provider implementation Phase 1)
+Status: Accepted (design Phase 0; provider implemented by ADR-0007)
 
 ## Context
 Pilgrim documents (passport scans, photos, visas) are sensitive PII. The
