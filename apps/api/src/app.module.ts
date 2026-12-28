@@ -28,7 +28,54 @@ const envSchema = z.object({
     .refine((url) => url.startsWith('smtp://') || url.startsWith('smtps://'))
     .optional(),
   SMTP_FROM: z.string().min(3).optional(),
+  // Private Cloudflare R2 document storage (ADR-0007). All optional in
+  // development/test (in-memory mock provider); partial configuration fails
+  // startup in every environment and full configuration is required in
+  // production. See object-storage.config.ts for the selection rules.
+  R2_ACCOUNT_ID: z.string().trim().min(1).optional(),
+  R2_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+  R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+  R2_BUCKET_NAME: z.string().trim().min(1).optional(),
+  R2_BUCKET: z.string().trim().min(1).optional(),
+  R2_ENDPOINT: z.string().trim().url().optional(),
+  R2_REGION: z.enum(['auto']).optional(),
+  R2_PRESIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(1).max(900).default(300),
+  R2_UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(900),
+  R2_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(10_000),
+  DOCUMENT_MAX_FILE_SIZE_BYTES: z.coerce.number().int().min(1).max(1024 * 1024 * 1024).default(10 * 1024 * 1024),
 }).superRefine((config, context) => {
+  const bucketConfigured = config.R2_BUCKET_NAME ?? config.R2_BUCKET;
+  const anyStorageConfigured = Boolean(
+    config.R2_ACCOUNT_ID ||
+      config.R2_ACCESS_KEY_ID ||
+      config.R2_SECRET_ACCESS_KEY ||
+      bucketConfigured ||
+      config.R2_ENDPOINT,
+  );
+  if (anyStorageConfigured && (!config.R2_ACCESS_KEY_ID || !config.R2_SECRET_ACCESS_KEY || !bucketConfigured)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['R2_ACCESS_KEY_ID'],
+      message: 'R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME are all required when storage is configured',
+    });
+  }
+  if (anyStorageConfigured && !config.R2_ENDPOINT && !config.R2_ACCOUNT_ID) {
+    context.addIssue({
+      code: 'custom',
+      path: ['R2_ENDPOINT'],
+      message: 'R2_ENDPOINT or R2_ACCOUNT_ID is required when storage is configured',
+    });
+  }
+  if (
+    config.NODE_ENV === 'production' &&
+    (!config.R2_ACCESS_KEY_ID || !config.R2_SECRET_ACCESS_KEY || !bucketConfigured)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['R2_BUCKET_NAME'],
+      message: 'Private Cloudflare R2 document storage is required in production',
+    });
+  }
   if (config.NODE_ENV === 'production' && !config.AUTH_URL) {
     context.addIssue({ code: 'custom', path: ['AUTH_URL'], message: 'Required in production' });
   }

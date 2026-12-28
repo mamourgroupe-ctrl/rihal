@@ -248,7 +248,12 @@ model Document {
   fileSize   Int
   mimeType   String
   ocrData    Json?
-  verified   Boolean      @default(false)
+  // Additive lifecycle column (Cloudflare R2 integration, ADR-0007).
+  // `verified` is kept in sync: it is true only when storageStatus is
+  // VERIFIED. Existing rows backfill to VERIFIED only if already verified,
+  // otherwise PENDING_UPLOAD (the column default).
+  storageStatus DocumentStorageStatus @default(PENDING_UPLOAD)
+  verified      Boolean               @default(false)
   createdAt  DateTime     @default(now())
   archivedAt DateTime?
 
@@ -257,6 +262,14 @@ model Document {
   @@index([tenantId, archivedAt])
   @@index([tenantId, pilgrimId])
   @@map("documents")
+}
+
+enum DocumentStorageStatus {
+  PENDING_UPLOAD
+  STORED
+  VERIFIED
+  FAILED_UPLOAD
+  OBJECT_DELETED
 }
 
 enum DocumentType {

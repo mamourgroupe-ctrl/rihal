@@ -17,3 +17,4 @@ Consequences · Security Implications · Migration Implications.
 | 0004 | Private Cloudflare R2 behind a storage abstraction | Accepted (design); provider Phase 1 |
 | 0005 | Financial entities: introduce in Phase 1, modify Invoice | Accepted (plan) |
 | 0006 | Responsive web first, Arabic RTL default + French LTR | Accepted (plan) |
+| 0007 | Private Cloudflare R2 document storage implementation | Accepted (implemented; stacked on PR #15) |
