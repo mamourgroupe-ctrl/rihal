@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Invoice, InvoiceItem, InvoiceStatus } from '@rihal/database';
 import { PrismaService } from '../database/prisma.service';
 import { DomainRuleError } from './domain.errors';
+import { assertSupportedCurrency, DEFAULT_AGENCY_CURRENCY } from './money';
 import { assertInvoiceTransition } from './status-transitions';
 
 const maxInvoiceCents = 9_999_999_999n;
@@ -31,9 +32,13 @@ export class InvoicesService {
 
   async create(tenantId: string, input: CreateInvoiceInput): Promise<InvoiceWithItems> {
     const invoiceNumber = input.invoiceNumber.trim();
-    const currency = (input.currency ?? 'SAR').trim().toUpperCase();
+    // Phase 0 lock: only DZD/SAR/EUR are supported (docs/architecture/
+    // exchange-rate-policy.md). The fallback is the Algerian agency default
+    // currency; the tenant-level default arrives with the Phase 1 schema
+    // migration (the legacy DB column default is aligned there).
+    const currency = assertSupportedCurrency(input.currency ?? DEFAULT_AGENCY_CURRENCY);
     const pilgrimId = input.pilgrimId?.trim() || null;
-    if (!tenantId || !invoiceNumber || !/^[A-Z]{3}$/.test(currency) || input.items.length === 0) {
+    if (!tenantId || !invoiceNumber || input.items.length === 0) {
       throw new DomainRuleError('INVALID_INPUT', 'A tenant, invoice number, currency, and at least one line item are required.');
     }
 
